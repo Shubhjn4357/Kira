@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "VaultRecord": {
+      "title": "VaultRecord",
+      "description": "User-authored wireless scan capture (NFC, Bluetooth, Wi-Fi) or field note synced seamlessly across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "clientKey": {
+          "type": "string",
+          "description": "Client-generated idempotent identifier matching the Firestore document ID."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["NFC", "BLE", "WIFI", "NOTE"],
+          "description": "Category of the saved wireless record."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short display label for the record."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Secondary descriptor such as vendor, band, or tag family."
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Hardware or protocol identifier (UID, MAC, BSSID)."
+        },
+        "details": {
+          "type": "string",
+          "description": "Detailed metadata or field notes."
+        },
+        "signalDbm": {
+          "type": "integer",
+          "description": "Optional signal strength measurement in dBm."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on update."
+        }
+      },
+      "required": ["userId", "clientKey", "kind", "title", "subtitle", "identifier", "details", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/VaultRecord" },
+      "description": "Private user-scoped offline-first wireless scan vault records."
+    }
+  }
+}

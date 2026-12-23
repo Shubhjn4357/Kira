@@ -1,0 +1,6 @@
+{
+  "name": "Kira",
+  "description": "Modern borderless wireless toolkit for Bluetooth, Wi-Fi, NFC, offline-first sync, and AI diagnostics by @Shubhjn4357",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

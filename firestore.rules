@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidVaultRecord(data, userId, recordId) {
+      return data.userId is string && data.userId == userId &&
+        data.clientKey is string && data.clientKey == recordId && data.clientKey.size() >= 1 && data.clientKey.size() <= 128 &&
+        data.kind is string && data.kind in ['NFC', 'BLE', 'WIFI', 'NOTE'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.subtitle is string && data.subtitle.size() <= 240 &&
+        data.identifier is string && data.identifier.size() <= 128 &&
+        data.details is string && data.details.size() <= 2000 &&
+        (!('signalDbm' in data) || (data.signalDbm is int && data.signalDbm >= -150 && data.signalDbm <= 20)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/records/{recordId} {
+      allow get: if isOwner(userId) && isValidId(recordId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(recordId) &&
+        incoming().keys().hasAll(['userId', 'clientKey', 'kind', 'title', 'subtitle', 'identifier', 'details', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'clientKey', 'kind', 'title', 'subtitle', 'identifier', 'details', 'signalDbm', 'createdAt', 'updatedAt']) &&
+        isValidVaultRecord(incoming(), userId, recordId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(recordId) &&
+        isValidVaultRecord(incoming(), userId, recordId) &&
+        incoming().userId == existing().userId &&
+        incoming().clientKey == existing().clientKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'subtitle', 'identifier', 'details', 'signalDbm', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(recordId);
+    }
+  }
+}

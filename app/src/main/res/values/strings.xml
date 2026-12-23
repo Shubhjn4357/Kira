@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Kira</string>
+    <string name="tagline">Borderless wireless intelligence</string>
+    <string name="author_credit">by @Shubhjn4357</string>
+    <string name="author_github">https://github.com/Shubhjn4357</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_hub">Hub</string>
+    <string name="nav_radio">Radio</string>
+    <string name="nav_nfc">NFC</string>
+    <string name="nav_ai">Kira AI</string>
+    <string name="nav_vault">Vault</string>
+    <string name="sync_now">Sync now</string>
+    <string name="synced">Synced</string>
+    <string name="pending_sync">Pending sync</string>
+    <string name="offline_mode">Offline mode</string>
+    <string name="online_mode">Online</string>
+</resources>
