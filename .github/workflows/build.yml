@@ -31,12 +31,17 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Decode Google Services config (optional secret)
+      - name: Decode and verify Google Services config
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 --decode > app/google-services.json
+          fi
+          if [ ! -s app/google-services.json ]; then
+            echo "ERROR: app/google-services.json is missing."
+            echo "Either commit app/google-services.json to your private repo OR add the GOOGLE_SERVICES_JSON_BASE64 secret in Settings -> Secrets and variables -> Actions."
+            exit 1
           fi
 
       - name: Ensure debug keystore exists for CI
@@ -78,7 +83,7 @@ jobs:
             echo "ERROR: KEYSTORE_BASE64 secret is not configured."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > my-upload-key.jks
 
       - name: Build Signed Release APK & AAB
         if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'workflow_dispatch' }}
