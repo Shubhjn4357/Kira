@@ -19,7 +19,9 @@ import com.emptysol.kira.data.wifi.WifiAnalyzerManager
 import com.emptysol.kira.data.wifi.WifiLinkSummary
 import com.emptysol.kira.data.wifi.WifiNetworkInfo
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -107,9 +109,12 @@ class KiraMainViewModel(
 
     init {
         viewModelScope.launch {
-            val cards = CardCatalog.loadAll(appContext)
+            val (cards, cats) = withContext(Dispatchers.IO) {
+                val loaded = CardCatalog.loadAll(appContext)
+                loaded to (listOf("All") + CardCatalog.categories(appContext))
+            }
             _allCards.value = cards
-            _cardCategories.value = listOf("All") + CardCatalog.categories(appContext)
+            _cardCategories.value = cats
         }
 
         // Observe Firestore remote changes into local Room cache

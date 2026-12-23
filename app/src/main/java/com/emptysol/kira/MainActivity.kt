@@ -9,6 +9,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -69,6 +79,7 @@ import com.emptysol.kira.data.VaultSyncRepository
 import com.emptysol.kira.ui.KiraMainViewModel
 import com.emptysol.kira.ui.screens.AiStudioScreen
 import com.emptysol.kira.ui.screens.HubScreen
+import com.emptysol.kira.ui.screens.KiraSplashOverlay
 import com.emptysol.kira.ui.screens.NfcScreen
 import com.emptysol.kira.ui.screens.RadioScreen
 import com.emptysol.kira.ui.screens.VaultScreen
@@ -155,6 +166,7 @@ private fun KiraRoot(
     onNfcIntentConsumed: () -> Unit
 ) {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var showSplash by rememberSaveable { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -164,18 +176,37 @@ private fun KiraRoot(
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    if (currentUser == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
-    } else {
-        val user = currentUser!!
-        key(user.uid) {
-            KiraAuthenticatedShell(
-                userId = user.uid,
-                displayName = user.displayName.orEmpty().substringBefore(" "),
-                email = user.email.orEmpty(),
-                nfcIntentFlow = nfcIntentFlow,
-                onNfcIntentConsumed = onNfcIntentConsumed
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = currentUser,
+            contentKey = { it?.uid },
+            transitionSpec = {
+                (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 0.98f, animationSpec = tween(260, easing = FastOutSlowInEasing))) togetherWith
+                    fadeOut(tween(180))
+            },
+            label = "kira_auth_transition"
+        ) { user ->
+            if (user == null) {
+                AuthScreen(onAuthSuccess = { signedInUser -> currentUser = signedInUser })
+            } else {
+                key(user.uid) {
+                    KiraAuthenticatedShell(
+                        userId = user.uid,
+                        displayName = user.displayName.orEmpty().substringBefore(" "),
+                        email = user.email.orEmpty(),
+                        nfcIntentFlow = nfcIntentFlow,
+                        onNfcIntentConsumed = onNfcIntentConsumed
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showSplash,
+            exit = fadeOut(tween(240, easing = FastOutSlowInEasing))
+        ) {
+            KiraSplashOverlay(onFinished = { showSplash = false })
         }
     }
 }
@@ -320,74 +351,94 @@ private fun KiraAuthenticatedShell(
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                    when (activeTab) {
-                        0 -> HubScreen(
-                            displayName = displayName,
-                            hardware = hardware,
-                            cardCount = allCards.size,
-                            pendingSyncCount = pendingCount,
-                            vaultState = vaultState,
-                            onNavigateTab = { activeTab = it },
-                            onSyncNow = { mainViewModel.syncNow() }
-                        )
-
-                        1 -> RadioScreen(
-                            bleScanning = bleScanning,
-                            bleDevices = bleDevices,
-                            bleError = bleError,
-                            wifiLink = wifiLink,
-                            wifiNetworks = wifiNetworks,
-                            wifiError = wifiError,
-                            onToggleBleScan = { mainViewModel.toggleBleScan() },
-                            onRefreshWifi = { mainViewModel.refreshWifi() },
-                            onSaveCapture = { kind, title, sub, id, details, rssi ->
-                                mainViewModel.saveCapture(kind, title, sub, id, details, rssi)
-                            }
-                        )
-
-                        2 -> NfcScreen(
-                            hasNfc = hardware.hasNfc,
-                            nfcEnabled = hardware.nfcEnabled,
-                            lastTag = lastNfcTag,
-                            allCards = allCards,
-                            categories = categories,
-                            onSaveCapture = { kind, title, sub, id, details, rssi ->
-                                mainViewModel.saveCapture(kind, title, sub, id, details, rssi)
-                            },
-                            onAskAi = { prompt ->
-                                aiPrefill = prompt
-                                activeTab = 3
-                            }
-                        )
-
-                        3 -> AiStudioScreen(
-                            aiViewModel = aiViewModel,
-                            prefillPrompt = aiPrefill,
-                            onPrefillConsumed = { aiPrefill = null }
-                        )
-
-                        4 -> VaultScreen(
-                            userEmail = email,
-                            hardware = hardware,
-                            vaultState = vaultState,
-                            pendingSyncCount = pendingCount,
-                            isSyncing = isSyncing,
-                            onSyncNow = { mainViewModel.syncNow() },
-                            onAddNote = { title, body ->
-                                mainViewModel.saveCapture(
-                                    kind = VaultKind.NOTE,
-                                    title = title,
-                                    subtitle = "Field Note",
-                                    identifier = "",
-                                    details = body,
-                                    signalDbm = null
+                    AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = {
+                            val forward = targetState > initialState
+                            val enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(
+                                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { fullWidth -> if (forward) fullWidth / 16 else -fullWidth / 16 }
+                                ) +
+                                scaleIn(initialScale = 0.985f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                            val exit = fadeOut(tween(120)) +
+                                slideOutHorizontally(
+                                    animationSpec = tween(120),
+                                    targetOffsetX = { fullWidth -> if (forward) -fullWidth / 24 else fullWidth / 24 }
                                 )
-                            },
-                            onDeleteItem = { key -> mainViewModel.deleteCapture(key) },
-                            onSignOut = {
-                                signOut(credentialManager = credentialManager, scope = scope)
-                            }
-                        )
+                            enter togetherWith exit
+                        },
+                        label = "kira_tab_transition"
+                    ) { tab ->
+                        when (tab) {
+                            0 -> HubScreen(
+                                displayName = displayName,
+                                hardware = hardware,
+                                cardCount = allCards.size,
+                                pendingSyncCount = pendingCount,
+                                vaultState = vaultState,
+                                onNavigateTab = { activeTab = it },
+                                onSyncNow = { mainViewModel.syncNow() }
+                            )
+
+                            1 -> RadioScreen(
+                                bleScanning = bleScanning,
+                                bleDevices = bleDevices,
+                                bleError = bleError,
+                                wifiLink = wifiLink,
+                                wifiNetworks = wifiNetworks,
+                                wifiError = wifiError,
+                                onToggleBleScan = { mainViewModel.toggleBleScan() },
+                                onRefreshWifi = { mainViewModel.refreshWifi() },
+                                onSaveCapture = { kind, title, sub, id, details, rssi ->
+                                    mainViewModel.saveCapture(kind, title, sub, id, details, rssi)
+                                }
+                            )
+
+                            2 -> NfcScreen(
+                                hasNfc = hardware.hasNfc,
+                                nfcEnabled = hardware.nfcEnabled,
+                                lastTag = lastNfcTag,
+                                allCards = allCards,
+                                categories = categories,
+                                onSaveCapture = { kind, title, sub, id, details, rssi ->
+                                    mainViewModel.saveCapture(kind, title, sub, id, details, rssi)
+                                },
+                                onAskAi = { prompt ->
+                                    aiPrefill = prompt
+                                    activeTab = 3
+                                }
+                            )
+
+                            3 -> AiStudioScreen(
+                                aiViewModel = aiViewModel,
+                                prefillPrompt = aiPrefill,
+                                onPrefillConsumed = { aiPrefill = null }
+                            )
+
+                            4 -> VaultScreen(
+                                userEmail = email,
+                                hardware = hardware,
+                                vaultState = vaultState,
+                                pendingSyncCount = pendingCount,
+                                isSyncing = isSyncing,
+                                onSyncNow = { mainViewModel.syncNow() },
+                                onAddNote = { title, body ->
+                                    mainViewModel.saveCapture(
+                                        kind = VaultKind.NOTE,
+                                        title = title,
+                                        subtitle = "Field Note",
+                                        identifier = "",
+                                        details = body,
+                                        signalDbm = null
+                                    )
+                                },
+                                onDeleteItem = { key -> mainViewModel.deleteCapture(key) },
+                                onSignOut = {
+                                    signOut(credentialManager = credentialManager, scope = scope)
+                                }
+                            )
+                        }
                     }
                 }
             }
